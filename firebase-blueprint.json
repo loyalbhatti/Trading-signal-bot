@@ -1,0 +1,75 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "User account settings and trading configurations.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "balance": { "type": "number" },
+        "riskPerTrade": { "type": "number", "description": "Percentage of balance to risk per trade" },
+        "tradingPlatforms": {
+          "type": "object",
+          "properties": {
+            "binance": { "type": "object" },
+            "metatrader": { "type": "object" },
+            "quotex": { "type": "object" }
+          }
+        }
+      },
+      "required": ["userId", "balance"]
+    },
+    "Signal": {
+      "title": "Market Signal",
+      "description": "AI generated trading signal.",
+      "type": "object",
+      "properties": {
+        "symbol": { "type": "string" },
+        "market": { "type": "string", "enum": ["crypto", "forex", "stocks"] },
+        "direction": { "type": "string", "enum": ["BUY", "SELL"] },
+        "confidence": { "type": "number" },
+        "entry": { "type": "number" },
+        "sl": { "type": "number" },
+        "tp": { "type": "number" },
+        "reasoning": { "type": "string" },
+        "duration": { "type": "string" },
+        "timeframe": { "type": "string" },
+        "leverage": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["symbol", "direction", "confidence", "timestamp"]
+    },
+    "Trade": {
+      "title": "Executed Trade",
+      "description": "A trade executed by the bot or manually follows a signal.",
+      "type": "object",
+      "properties": {
+        "signalId": { "type": "string" },
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "type": { "type": "string", "enum": ["BUY", "SELL"] },
+        "entryPrice": { "type": "number" },
+        "exitPrice": { "type": "number" },
+        "size": { "type": "number" },
+        "status": { "type": "string", "enum": ["OPEN", "CLOSED", "PENDING"] },
+        "pnl": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "symbol", "type", "entryPrice", "status"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile data."
+    },
+    "signals": {
+      "schema": "Signal",
+      "description": "Historical signal archive."
+    },
+    "users/{userId}/trades": {
+      "schema": "Trade",
+      "description": "User's trade history."
+    }
+  }
+}

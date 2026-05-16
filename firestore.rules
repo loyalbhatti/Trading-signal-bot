@@ -1,0 +1,99 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'balance']) &&
+             data.keys().size() <= 10 &&
+             data.userId == request.auth.uid &&
+             data.balance is number && data.balance >= 0 &&
+             (!('riskPerTrade' in data) || (data.riskPerTrade is number && data.riskPerTrade >= 0.1 && data.riskPerTrade <= 10));
+    }
+
+    function isValidTrade(data) {
+      return data.keys().hasAll(['userId', 'symbol', 'type', 'entryPrice', 'status', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.symbol is string && data.symbol.size() <= 20 &&
+             data.type in ['BUY', 'SELL'] &&
+             data.entryPrice is number &&
+             data.status in ['OPEN', 'CLOSED', 'PENDING'] &&
+             data.timestamp is timestamp &&
+             (!('pnl' in data) || data.pnl is number) &&
+             (!('exitPrice' in data) || data.exitPrice is number);
+    }
+
+    function isValidSignal(data) {
+      return data.keys().hasAll(['symbol', 'direction', 'confidence', 'timestamp', 'entry']) &&
+             data.symbol is string && data.symbol.size() <= 20 &&
+             data.direction in ['BUY', 'SELL'] &&
+             data.confidence is number && data.confidence >= 0 && data.confidence <= 100 &&
+             data.entry is number &&
+             data.timestamp is timestamp &&
+             (!('market' in data) || data.market is string) &&
+             (!('tp' in data) || data.tp is number) &&
+             (!('sl' in data) || data.sl is number) &&
+             (!('reasoning' in data) || data.reasoning is string) &&
+             (!('duration' in data) || data.duration is string) &&
+             (!('timeframe' in data) || data.timeframe is string) &&
+             (!('leverage' in data) || data.leverage is string);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfile(incoming());
+      allow update: if isOwner(userId) && isValidUserProfile(incoming()) && (
+        // Action: Update Settings
+        incoming().diff(existing()).affectedKeys().hasOnly(['riskPerTrade', 'balance', 'tradingPlatforms'])
+      );
+
+      match /trades/{tradeId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(tradeId) && isValidTrade(incoming());
+        allow update: if isOwner(userId) && isValidTrade(incoming()) && (
+          // Action: Close Trade
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'exitPrice', 'pnl']) &&
+          existing().status == 'OPEN'
+        );
+        allow delete: if false; // Trades are immutable records
+      }
+    }
+
+    match /signals/{signalId} {
+      allow list: if isSignedIn();
+      allow get: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(signalId) && isValidSignal(incoming());
+      allow delete: if isSignedIn();
+      allow update: if false; // Signals are read-only once saved
+    }
+  }
+}

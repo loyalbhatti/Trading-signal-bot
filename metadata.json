@@ -1,0 +1,6 @@
+{
+  "name": "Loyal bot",
+  "description": "Professional AI-powered trading signal bot with 90% target accuracy, multi-market support (Crypto, Forex, Stocks), robust risk management, and real-time performance analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["AI Trend Prediction", "Multi-Market Support", "Risk Management System", "Real-time Dashboard"]
+}
